@@ -15,7 +15,7 @@ minimumReleaseAge: 1440
 
 catalogs:
   default:
-    '@biomejs/biome': 2.6.8
+    '@biomejs/biome': 2.6.9
     '@types/node': ^26.6.6
     '@vitest/coverage-v8': ^5.1.1
     typescript: ^7.0.2
