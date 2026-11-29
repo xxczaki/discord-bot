@@ -3,7 +3,7 @@ import { createServer } from 'node:net';
 import { captureException } from '@sentry/node';
 import type { Client, TextChannel } from 'discord.js';
 import { EmbedBuilder } from 'discord.js';
-import type { GuildQueue, Player } from 'discord-player';
+import type { GuildQueue, Player, Track } from 'discord-player';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import getEnvironmentVariable from '../../utils/getEnvironmentVariable.ts';
 import logger from '../../utils/logger.ts';
@@ -161,6 +161,7 @@ const getPlayerEventsErrorHandler = () => {
 	return errorHandlerCall?.[1] as (
 		queue: GuildQueue,
 		error: Error,
+		track?: Track,
 	) => Promise<void>;
 };
 
@@ -429,6 +430,25 @@ describe('Player Error Handling', () => {
 		expect(mockChannel.send).toHaveBeenCalledWith({ embeds: [mockEmbed] });
 		expect(mockEmbed.setDescription).toHaveBeenCalledWith(
 			'Could not play **Another Song** by Another Artist.\n\nThis track appears to be unplayable (possibly region-locked, removed, or restricted). The queue will continue with the next track.',
+		);
+	});
+
+	it('should name the track from the event instead of the current track', async () => {
+		const testError = new Error('Test NoResult error');
+		testError.name = 'NoResultError';
+		const mockQueue = createMockQueue();
+		const erroredTrack = {
+			title: 'Synapsy',
+			author: 'Pidżama Porno',
+			url: 'errored-url',
+		} as unknown as Track;
+
+		useDebugListeners(mockClient, mockPlayer);
+		const errorHandler = getPlayerEventsErrorHandler();
+		await errorHandler(mockQueue, testError, erroredTrack);
+
+		expect(mockEmbed.setDescription).toHaveBeenCalledWith(
+			'Could not play **Synapsy** by Pidżama Porno.\n\nThis track appears to be unplayable (possibly region-locked, removed, or restricted). The queue will continue with the next track.',
 		);
 	});
 

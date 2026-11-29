@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:net';
 import { captureException } from '@sentry/node';
 import { type Client, EmbedBuilder } from 'discord.js';
-import type { GuildQueue, Player } from 'discord-player';
+import type { GuildQueue, Player, Track } from 'discord-player';
 import getEnvironmentVariable from '../utils/getEnvironmentVariable.ts';
 import isObject from '../utils/isObject.ts';
 import logger from '../utils/logger.ts';
@@ -70,7 +70,7 @@ function initializePlayerErrorReporter(
 	client: Client<boolean>,
 	_player: Player,
 ) {
-	return async (queue: GuildQueue | undefined, error: Error) => {
+	return async (queue: GuildQueue | undefined, error: Error, track?: Track) => {
 		logger.error(error, 'Player error');
 
 		const debugChannel = client.channels.cache.get(botDebugChannelId);
@@ -83,9 +83,9 @@ function initializePlayerErrorReporter(
 			error.name === 'NoResultError' ||
 			('code' in error && error.code === 'ERR_NO_RESULT');
 
-		const currentTrack = queue?.currentTrack;
-		const trackInfo = currentTrack
-			? `**${currentTrack.title}** by ${currentTrack.author}`
+		const erroredTrack = track ?? queue?.currentTrack;
+		const trackInfo = erroredTrack
+			? `**${erroredTrack.title}** by ${erroredTrack.author}`
 			: 'Unknown track';
 
 		if (isNoResult) {
@@ -117,15 +117,15 @@ function initializePlayerErrorReporter(
 		await debugChannel.send({ embeds: [embed] });
 
 		if (
-			currentTrack &&
-			isObject(currentTrack.metadata) &&
-			!('isFromCache' in currentTrack.metadata)
+			erroredTrack &&
+			isObject(erroredTrack.metadata) &&
+			!('isFromCache' in erroredTrack.metadata)
 		) {
 			const opusCacheManager = OpusCacheManager.getInstance();
 			const filename = opusCacheManager.generateFilename({
-				title: currentTrack.cleanTitle,
-				author: currentTrack.author,
-				durationMS: currentTrack.durationMS,
+				title: erroredTrack.cleanTitle,
+				author: erroredTrack.author,
+				durationMS: erroredTrack.durationMS,
 			});
 
 			void opusCacheManager.deleteEntry(filename);
