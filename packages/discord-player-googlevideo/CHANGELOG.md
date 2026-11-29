@@ -1,5 +1,15 @@
 # discord-player-googlevideo
 
+## 0.3.0
+
+### Minor Changes
+
+- 5bba1cc: Recover from YouTube stream protection instead of stopping after about a minute of audio. The extractor now reuses one BotGuard session, re-mints PO tokens when SABR asks for them, starts a new BotGuard session when the token is not accepted, handles player reload requests, stubs the canvas context BotGuard reads, and resumes a failed stream from its last snapshot.
+
+### Patch Changes
+
+- 089093e: Return results when YouTube search answers with `LockupView` items instead of classic `Video` items, and fall back to YouTube Music song search when the regular search returns no videos (for example when YouTube asks logged-out users to confirm their age for queries containing "porn" or "XXX").
+
 ## 0.2.8
 
 ### Patch Changes
