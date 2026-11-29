@@ -19,7 +19,7 @@ interface MockTrack {
 	author: string;
 	durationMS: number;
 	metadata?: Record<string, unknown>;
-	bridgedTrack?: { metadata: Record<string, unknown> };
+	bridgedTrack?: { metadata?: Record<string, unknown>; durationMS?: number };
 	setMetadata: ReturnType<typeof vi.fn>;
 }
 
@@ -132,6 +132,8 @@ const mockOpusCacheManagerInstance = vi.hoisted(() => ({
 	addEntry: vi.fn(),
 	deleteEntry: vi.fn().mockResolvedValue(undefined),
 	scan: vi.fn().mockResolvedValue(undefined),
+	getAudioDurationMS: vi.fn().mockResolvedValue(null),
+	setAudioDurationMS: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../OpusCacheManager', () => ({
@@ -152,6 +154,7 @@ beforeEach(async () => {
 	mockOpusCacheManagerInstance.getFilePath.mockReturnValue(
 		'/mock/cache/path/test_track_artist_180.opus',
 	);
+	mockOpusCacheManagerInstance.getAudioDurationMS.mockResolvedValue(null);
 });
 
 describe('Player initialization', () => {
@@ -314,6 +317,94 @@ describe('onBeforeCreateStream callback', () => {
 		const result = await onBeforeCreateStreamCallback?.(mockTrack);
 
 		expect(result).toBeNull();
+		expect(mockOpusCacheManagerInstance.deleteEntry).toHaveBeenCalledWith(
+			'test_track_300.opus',
+		);
+		expect(mockTrack.setMetadata).toHaveBeenCalledWith({
+			cacheInvalidated: true,
+		});
+	});
+
+	it('should keep a bridged file whose video is shorter than the track', async () => {
+		const mockStat = vi.mocked(stat);
+		const mockCreateReadStream = vi.mocked(createReadStream);
+		const mockReadStream = { pipe: vi.fn() };
+
+		mockOpusCacheManagerInstance.findMatch.mockReturnValue({
+			filename: 'dni_ktorych_nie_znamy_marek_grechuta_295.opus',
+			title: 'dni ktorych nie znamy marek grechuta',
+			author: '',
+			durationSeconds: 295,
+		});
+		mockOpusCacheManagerInstance.getAudioDurationMS.mockResolvedValue(205_000);
+
+		mockStat.mockResolvedValue({
+			size: 3_319_401,
+			mtime: new Date(Date.now() - 10000),
+		} as unknown as import('fs').Stats);
+		mockCreateReadStream.mockReturnValue(
+			mockReadStream as unknown as import('fs').ReadStream,
+		);
+
+		await getInitializedPlayer(mockClient);
+
+		const mockTrack: MockTrack = {
+			url: 'https://open.spotify.com/track/example',
+			title: 'Dni, których nie znamy',
+			cleanTitle: 'Dni, których nie znamy',
+			author: 'Marek Grechuta',
+			durationMS: 295_000,
+			metadata: {},
+			setMetadata: vi.fn(),
+		};
+
+		const result = await onBeforeCreateStreamCallback?.(mockTrack);
+
+		expect(
+			mockOpusCacheManagerInstance.getAudioDurationMS,
+		).toHaveBeenCalledWith('dni_ktorych_nie_znamy_marek_grechuta_295.opus');
+		expect(mockOpusCacheManagerInstance.deleteEntry).not.toHaveBeenCalled();
+		expect(mockTrack.setMetadata).toHaveBeenCalledWith({
+			isFromCache: true,
+			cacheFilename: 'dni_ktorych_nie_znamy_marek_grechuta_295.opus',
+		});
+		expect(result).toBe(mockReadStream);
+	});
+
+	it('should delete a truncated file based on the stored audio duration', async () => {
+		const mockStat = vi.mocked(stat);
+
+		mockOpusCacheManagerInstance.findMatch.mockReturnValue({
+			filename: 'dni_ktorych_nie_znamy_marek_grechuta_295.opus',
+			title: 'dni ktorych nie znamy marek grechuta',
+			author: '',
+			durationSeconds: 295,
+		});
+		mockOpusCacheManagerInstance.getAudioDurationMS.mockResolvedValue(205_000);
+
+		mockStat.mockResolvedValue({
+			size: 1_500_000,
+			mtime: new Date(Date.now() - 10000),
+		} as unknown as import('fs').Stats);
+
+		await getInitializedPlayer(mockClient);
+
+		const mockTrack: MockTrack = {
+			url: 'https://open.spotify.com/track/example',
+			title: 'Dni, których nie znamy',
+			cleanTitle: 'Dni, których nie znamy',
+			author: 'Marek Grechuta',
+			durationMS: 295_000,
+			metadata: {},
+			setMetadata: vi.fn(),
+		};
+
+		const result = await onBeforeCreateStreamCallback?.(mockTrack);
+
+		expect(result).toBeNull();
+		expect(mockOpusCacheManagerInstance.deleteEntry).toHaveBeenCalledWith(
+			'dni_ktorych_nie_znamy_marek_grechuta_295.opus',
+		);
 		expect(mockTrack.setMetadata).toHaveBeenCalledWith({
 			cacheInvalidated: true,
 		});
@@ -1010,10 +1101,63 @@ describe('onStreamExtracted callback', () => {
 				durationSeconds: 180,
 			});
 		});
+		expect(
+			mockOpusCacheManagerInstance.setAudioDurationMS,
+		).toHaveBeenCalledWith('test_track_artist_180.opus', 180000);
 		expect(rename).toHaveBeenCalledWith(
 			'/mock/cache/path/test_track_artist_180.opus.part',
 			'/mock/cache/path/test_track_artist_180.opus',
 		);
+	});
+
+	it('should store the bridged track duration when committing the file', async () => {
+		const mockWriteStream: MockWriteStream = {
+			on: vi.fn(),
+			destroy: vi.fn(),
+			end: vi.fn(),
+			destroyed: false,
+		};
+
+		vi.mocked(createWriteStream).mockReturnValue(
+			mockWriteStream as unknown as import('fs').WriteStream,
+		);
+
+		await getInitializedPlayer(mockClient);
+
+		const mockReadable = new Readable();
+		mockReadable.pipe = vi.fn();
+
+		const mockOn = vi.fn();
+		mockReadable.on = mockOn;
+
+		const mockTrack: MockTrack = {
+			url: 'https://open.spotify.com/track/example',
+			title: 'Test Track',
+			cleanTitle: 'Test Track',
+			author: 'Artist',
+			durationMS: 180000,
+			bridgedTrack: { durationMS: 150_000 },
+			setMetadata: vi.fn(),
+		};
+
+		await onStreamExtractedCallback?.(mockReadable, mockTrack);
+
+		const endCallback = mockOn.mock.calls.find(
+			(call: unknown[]) => call[0] === 'end',
+		)?.[1] as (() => void) | undefined;
+		const closeCallback = mockWriteStream.on.mock.calls.find(
+			(call: unknown[]) => call[0] === 'close',
+		)?.[1] as (() => void) | undefined;
+
+		endCallback?.();
+		closeCallback?.();
+
+		await vi.waitFor(() => {
+			expect(mockOpusCacheManagerInstance.addEntry).toHaveBeenCalled();
+		});
+		expect(
+			mockOpusCacheManagerInstance.setAudioDurationMS,
+		).toHaveBeenCalledWith('test_track_artist_180.opus', 150_000);
 	});
 
 	it('should discard the partial file when the track has a `streamError`', async () => {

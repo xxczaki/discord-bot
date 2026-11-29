@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import getEnvironmentVariable from '../getEnvironmentVariable.ts';
 import logger from '../logger.ts';
 import { OpusCacheManager } from '../OpusCacheManager.ts';
+import redis from '../redis.ts';
 
 const MOCK_CACHE_DIRECTORY = '/mock/cache/directory';
 
@@ -30,6 +31,7 @@ const mockedMkdirSync = vi.mocked(mkdirSync);
 const mockedGetEnvironmentVariable = vi.mocked(getEnvironmentVariable);
 const mockedCaptureException = vi.mocked(captureException);
 const mockedLogger = vi.mocked(logger);
+const mockedRedis = vi.mocked(redis);
 
 const mockedDirname = join(process.cwd(), 'src', 'utils');
 
@@ -385,6 +387,75 @@ describe('OpusCacheManager', () => {
 		});
 	});
 
+	describe('audio duration', () => {
+		const filename = 'never_gonna_give_you_up_rick_astley_213.opus';
+
+		it('should return the stored audio duration', async () => {
+			mockedRedis.hget.mockResolvedValue('205000');
+
+			await expect(opusCacheManager.getAudioDurationMS(filename)).resolves.toBe(
+				205_000,
+			);
+			expect(mockedRedis.hget).toHaveBeenCalledWith(
+				'discord-bot:opus-cache:audio-duration-ms',
+				filename,
+			);
+		});
+
+		it('should return `null` when no audio duration is stored', async () => {
+			mockedRedis.hget.mockResolvedValue(null);
+
+			await expect(
+				opusCacheManager.getAudioDurationMS(filename),
+			).resolves.toBeNull();
+		});
+
+		it('should return `null` for an invalid stored value', async () => {
+			mockedRedis.hget.mockResolvedValue('not-a-number');
+
+			await expect(
+				opusCacheManager.getAudioDurationMS(filename),
+			).resolves.toBeNull();
+		});
+
+		it('should return `null` and report when Redis fails', async () => {
+			const redisError = new Error('Connection lost');
+			mockedRedis.hget.mockRejectedValue(redisError);
+
+			await expect(
+				opusCacheManager.getAudioDurationMS(filename),
+			).resolves.toBeNull();
+			expect(mockedCaptureException).toHaveBeenCalledWith(redisError);
+		});
+
+		it('should store the audio duration', async () => {
+			mockedRedis.hset.mockResolvedValue(1);
+
+			await opusCacheManager.setAudioDurationMS(filename, 205_000);
+
+			expect(mockedRedis.hset).toHaveBeenCalledWith(
+				'discord-bot:opus-cache:audio-duration-ms',
+				filename,
+				205_000,
+			);
+		});
+
+		it('should not store a zero audio duration', async () => {
+			await opusCacheManager.setAudioDurationMS(filename, 0);
+
+			expect(mockedRedis.hset).not.toHaveBeenCalled();
+		});
+
+		it('should report when storing the audio duration fails', async () => {
+			const redisError = new Error('Connection lost');
+			mockedRedis.hset.mockRejectedValue(redisError);
+
+			await opusCacheManager.setAudioDurationMS(filename, 205_000);
+
+			expect(mockedCaptureException).toHaveBeenCalledWith(redisError);
+		});
+	});
+
 	describe('deleteEntry', () => {
 		it('should return early when filename is undefined', async () => {
 			await opusCacheManager.deleteEntry(undefined);
@@ -412,6 +483,10 @@ describe('OpusCacheManager', () => {
 
 			expect(mockedUnlink).toHaveBeenCalledWith(
 				`${MOCK_CACHE_DIRECTORY}/${filename}`,
+			);
+			expect(mockedRedis.hdel).toHaveBeenCalledWith(
+				'discord-bot:opus-cache:audio-duration-ms',
+				filename,
 			);
 			expect(mockedLogger.warn).not.toHaveBeenCalled();
 			expect(mockedLogger.error).not.toHaveBeenCalled();

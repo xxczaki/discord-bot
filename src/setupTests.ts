@@ -26,6 +26,9 @@ vi.mock('./utils/redis', () => ({
 		exists: vi.fn(),
 		expire: vi.fn(),
 		pipeline: vi.fn(),
+		hget: vi.fn(),
+		hset: vi.fn(),
+		hdel: vi.fn(),
 	},
 }));
 
