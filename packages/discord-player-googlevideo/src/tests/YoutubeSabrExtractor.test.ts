@@ -21,6 +21,9 @@ const mockInnertube = vi.hoisted(() => {
 		getBasicInfo: vi.fn(),
 		getPlaylist: vi.fn(),
 		search: vi.fn(),
+		music: {
+			search: vi.fn(),
+		},
 	};
 });
 
@@ -133,6 +136,7 @@ describe('YoutubeSabrExtractor', () => {
 		extractor = new YoutubeSabrExtractor({} as never, mockPlayer);
 
 		mockSabrStream.configs = [];
+		mockInnertube.music.search.mockResolvedValue({ songs: { contents: [] } });
 		mockCreateWebPoMinter.mockResolvedValue({
 			minter: createMockMinter('po-token-123'),
 			expiresAt: Number.POSITIVE_INFINITY,
@@ -302,6 +306,116 @@ describe('YoutubeSabrExtractor', () => {
 			expect(result.tracks).toHaveLength(2);
 			expect(result.tracks[0].title).toBe('Search Result 1');
 			expect(result.tracks[1].title).toBe('Search Result 2');
+		});
+
+		it('should map `LockupView` search results to tracks', async () => {
+			mockInnertube.search.mockResolvedValue({
+				videos: [
+					{
+						type: 'LockupView',
+						content_id: 'BHJ-1g1-kn4',
+						content_type: 'VIDEO',
+						metadata: {
+							title: { toString: () => 'Ransom (Official Audio)' },
+							metadata: {
+								metadata_rows: [
+									{
+										metadata_parts: [
+											{ text: { toString: () => 'Lil Tecca' } },
+											{ text: { toString: () => '25M' } },
+										],
+									},
+								],
+							},
+						},
+						duration: { text: '2:52', seconds: 172 },
+						content_image: {
+							image: [{ url: 'https://i.ytimg.com/thumb.jpg' }],
+						},
+					},
+					{
+						type: 'LockupView',
+						content_id: 'PLAYLIST_ID',
+						content_type: 'PLAYLIST',
+					},
+				],
+			});
+
+			const result = await extractor.handle('Juice WRLD', {
+				requestedBy: { id: 'user-123' },
+			} as never);
+
+			expect(result.tracks).toHaveLength(1);
+			expect(result.tracks[0].title).toBe('Ransom (Official Audio)');
+			expect(result.tracks[0].author).toBe('Lil Tecca');
+			expect(result.tracks[0].duration).toBe('2:52');
+			expect(result.tracks[0].url).toBe(
+				'https://youtube.com/watch?v=BHJ-1g1-kn4',
+			);
+			expect(result.tracks[0].thumbnail).toBe('https://i.ytimg.com/thumb.jpg');
+			expect(mockInnertube.music.search).not.toHaveBeenCalled();
+		});
+
+		it('should fall back to YouTube Music when the search has no videos', async () => {
+			mockInnertube.search.mockResolvedValue({ videos: [] });
+			mockInnertube.music.search.mockResolvedValue({
+				songs: {
+					contents: [
+						{
+							id: 'd3e9ACtuUys',
+							title: 'Synapsy',
+							artists: [{ name: 'Pidżama Porno' }],
+							duration: { text: '3:38', seconds: 218 },
+							thumbnail: { contents: [{ url: 'https://music/thumb.jpg' }] },
+						},
+						{
+							id: 'other-song',
+							title: 'Coccole (PK Remix)',
+							artists: [{ name: 'Someone Else' }],
+							duration: { text: '3:44', seconds: 224 },
+						},
+					],
+				},
+			});
+
+			const result = await extractor.handle('Synapsy Pidżama Porno', {
+				requestedBy: { id: 'user-123' },
+			} as never);
+
+			expect(mockInnertube.music.search).toHaveBeenCalledWith(
+				'Synapsy Pidżama Porno',
+				{ type: 'song' },
+			);
+			expect(result.tracks).toHaveLength(1);
+			expect(result.tracks[0].title).toBe('Synapsy');
+			expect(result.tracks[0].author).toBe('Pidżama Porno');
+			expect(result.tracks[0].duration).toBe('3:38');
+			expect(result.tracks[0].url).toBe(
+				'https://youtube.com/watch?v=d3e9ACtuUys',
+			);
+		});
+
+		it('should match YouTube Music titles that carry a feature suffix', async () => {
+			mockInnertube.search.mockResolvedValue({ videos: [] });
+			mockInnertube.music.search.mockResolvedValue({
+				songs: {
+					contents: [
+						{
+							id: 'TFr4br_GrSc',
+							title: 'XXX. (feat. U2)',
+							artists: [{ name: 'Kendrick Lamar' }, { name: 'U2' }],
+							duration: { text: '4:15', seconds: 255 },
+						},
+					],
+				},
+			});
+
+			const result = await extractor.handle('XXX Kendrick Lamar', {
+				requestedBy: { id: 'user-123' },
+			} as never);
+
+			expect(result.tracks).toHaveLength(1);
+			expect(result.tracks[0].author).toBe('Kendrick Lamar, U2');
 		});
 
 		it('should strip youtube: prefix from query', async () => {

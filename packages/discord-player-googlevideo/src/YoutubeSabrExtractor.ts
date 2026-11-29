@@ -96,6 +96,94 @@ type PlayerResponse = {
 	};
 };
 
+function getText(value: unknown): string | undefined {
+	if (typeof value === 'string') {
+		return value;
+	}
+
+	if (isRecord(value) && typeof value.toString === 'function') {
+		const text = value.toString();
+
+		return text === '[object Object]' ? undefined : text;
+	}
+
+	return undefined;
+}
+
+function toVideoData(item: unknown): VideoData | null {
+	if (!isRecord(item)) {
+		return null;
+	}
+
+	if (typeof item.id === 'string') {
+		return item as VideoData;
+	}
+
+	if (typeof item.content_id !== 'string' || item.content_type !== 'VIDEO') {
+		return null;
+	}
+
+	const metadata = isRecord(item.metadata) ? item.metadata : {};
+	const rows = isRecord(metadata.metadata)
+		? metadata.metadata.metadata_rows
+		: undefined;
+	const firstRowParts =
+		Array.isArray(rows) && isRecord(rows[0]) ? rows[0].metadata_parts : [];
+	const authorPart = Array.isArray(firstRowParts) ? firstRowParts[0] : null;
+	const duration = isRecord(item.duration) ? item.duration : {};
+	const contentImage = isRecord(item.content_image) ? item.content_image : {};
+
+	return {
+		id: item.content_id,
+		title: { text: getText(metadata.title) },
+		author: {
+			name: isRecord(authorPart) ? getText(authorPart.text) : undefined,
+		},
+		duration: {
+			seconds: typeof duration.seconds === 'number' ? duration.seconds : 0,
+		},
+		thumbnails: Array.isArray(contentImage.image) ? contentImage.image : [],
+	};
+}
+
+function toMusicVideoData(song: unknown): VideoData | null {
+	if (!isRecord(song) || typeof song.id !== 'string') {
+		return null;
+	}
+
+	const artists = Array.isArray(song.artists) ? song.artists : [];
+	const duration = isRecord(song.duration) ? song.duration : {};
+	const thumbnail = isRecord(song.thumbnail) ? song.thumbnail : {};
+
+	return {
+		id: song.id,
+		title: { text: getText(song.title) },
+		author: {
+			name: artists
+				.map((artist) => (isRecord(artist) ? getText(artist.name) : undefined))
+				.filter(Boolean)
+				.join(', '),
+		},
+		duration: {
+			seconds: typeof duration.seconds === 'number' ? duration.seconds : 0,
+		},
+		thumbnails: Array.isArray(thumbnail.contents) ? thumbnail.contents : [],
+	};
+}
+
+function normalizeForMatching(text: string): string {
+	return text
+		.normalize('NFKD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
+		.trim();
+}
+
+function getTitleHead(title: string): string {
+	return normalizeForMatching(title.split(/\s[([-]|\s-\s/)[0] ?? '') || '\0';
+}
+
 /* v8 ignore start */
 function setupYoutubeJsEvaluator() {
 	Platform.shim.eval = async (
@@ -517,28 +605,61 @@ export class YoutubeSabrExtractor extends BaseExtractor {
 				type: 'video',
 			});
 
-			const tracks: Track[] = [];
-
-			for (const video of searchResults.videos.slice(0, MAX_SEARCH_RESULTS)) {
-				if (!('id' in video)) {
-					continue;
-				}
-
-				const videoData = video as VideoData;
-				const track = this.#createTrackFromVideoData(
-					videoData,
-					context.requestedBy,
-					video,
+			const tracks = searchResults.videos
+				.map((video) => ({ raw: video, videoData: toVideoData(video) }))
+				.filter(({ videoData }) => videoData !== null)
+				.slice(0, MAX_SEARCH_RESULTS)
+				.map(({ raw, videoData }) =>
+					this.#createTrackFromVideoData(
+						videoData as VideoData,
+						context.requestedBy,
+						raw,
+					),
 				);
 
-				tracks.push(track);
+			if (tracks.length > 0) {
+				return this.createResponse(null, tracks);
 			}
 
-			return this.createResponse(null, tracks);
+			return this.createResponse(null, await this.#searchMusic(query, context));
 		} catch (error) {
 			console.error('[YoutubeSabrExtractor] Failed to search YouTube:', error);
 			return this.createResponse();
 		}
+	}
+
+	async #searchMusic(
+		query: string,
+		context: ExtractorSearchContext,
+	): Promise<Track[]> {
+		/* v8 ignore start */
+		if (!this.#innertube) {
+			throw new Error('YoutubeSabrExtractor not initialized');
+		}
+		/* v8 ignore stop */
+
+		const musicResults = await this.#innertube.music.search(query, {
+			type: 'song',
+		});
+		const normalizedQuery = ` ${normalizeForMatching(query)} `;
+
+		return (musicResults.songs?.contents ?? [])
+			.map((song) => ({ raw: song, videoData: toMusicVideoData(song) }))
+			.filter(
+				({ videoData }) =>
+					videoData !== null &&
+					normalizedQuery.includes(
+						` ${getTitleHead(videoData.title?.text ?? '')} `,
+					),
+			)
+			.slice(0, MAX_SEARCH_RESULTS)
+			.map(({ raw, videoData }) =>
+				this.#createTrackFromVideoData(
+					videoData as VideoData,
+					context.requestedBy,
+					raw,
+				),
+			);
 	}
 
 	#createTrackFromBasicInfo(
