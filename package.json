@@ -24,7 +24,7 @@
 		"bufferutil": "^4.2.0",
 		"discord-player": "^7.2.0",
 		"discord-player-googlevideo": "workspace:*",
-		"discord-player-spotify": "^1.1.9",
+		"discord-player-spotify": "^1.1.10",
 		"discord.js": "^14.28.0",
 		"ioredis": "^6.1.0",
 		"pino": "^10.4.0",
