@@ -5,6 +5,7 @@ import Fuse from 'fuse.js';
 import { transliterate } from 'transliteration';
 import getEnvironmentVariable from './getEnvironmentVariable.ts';
 import logger from './logger.ts';
+import redis from './redis.ts';
 import reportError from './reportError.ts';
 import sanitizeForFilename from './sanitizeForFilename.ts';
 
@@ -34,6 +35,8 @@ export interface TrackMetadata {
 }
 
 export const PARTIAL_CACHE_FILE_SUFFIX = '.part';
+
+const AUDIO_DURATIONS_KEY = 'discord-bot:opus-cache:audio-duration-ms';
 
 const FUSE_THRESHOLD = 0.6;
 const DURATION_TOLERANCE_SECONDS = 5;
@@ -245,12 +248,44 @@ export class OpusCacheManager {
 		try {
 			await unlink(filePath);
 			this.removeEntry(filename);
+			await redis.hdel(AUDIO_DURATIONS_KEY, filename);
 		} catch (error) {
 			if (error instanceof Error && error.message.includes('ENOENT')) {
 				return;
 			}
 
 			reportError(error, 'Failed to delete Opus cache entry');
+		}
+	}
+
+	async getAudioDurationMS(filename: string): Promise<number | null> {
+		try {
+			const storedValue = await redis.hget(AUDIO_DURATIONS_KEY, filename);
+			const durationMS = Number(storedValue);
+
+			if (!storedValue || !Number.isFinite(durationMS) || durationMS <= 0) {
+				return null;
+			}
+
+			return durationMS;
+		} catch (error) {
+			reportError(error, 'Failed to read Opus cache audio duration');
+			return null;
+		}
+	}
+
+	async setAudioDurationMS(
+		filename: string,
+		durationMS: number,
+	): Promise<void> {
+		if (durationMS <= 0) {
+			return;
+		}
+
+		try {
+			await redis.hset(AUDIO_DURATIONS_KEY, filename, durationMS);
+		} catch (error) {
+			reportError(error, 'Failed to store Opus cache audio duration');
 		}
 	}
 

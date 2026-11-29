@@ -90,9 +90,13 @@ export default async function getInitializedPlayer(client: Client<boolean>) {
 					return null;
 				}
 
-				if (track.durationMS > 0) {
+				const audioDurationMS =
+					(await opusCacheManager.getAudioDurationMS(matchedEntry.filename)) ??
+					track.durationMS;
+
+				if (audioDurationMS > 0) {
 					const expectedSize =
-						(track.durationMS / 1000) * EXPECTED_BYTES_PER_SECOND;
+						(audioDurationMS / 1000) * EXPECTED_BYTES_PER_SECOND;
 					const minValidSize = expectedSize * MIN_CACHE_SIZE_RATIO;
 
 					if (stats.size < minValidSize) {
@@ -102,13 +106,13 @@ export default async function getInitializedPlayer(client: Client<boolean>) {
 								actualSize: stats.size,
 								expectedSize: Math.round(expectedSize),
 								durationMS: track.durationMS,
+								audioDurationMS,
 							},
 							'Deleting corrupted cache file',
 						);
 
 						void opusCacheManager.deleteEntry(matchedEntry.filename);
 
-						/* v8 ignore start */
 						track.setMetadata({
 							...(track.metadata ?? {}),
 							cacheInvalidated: true,
@@ -117,7 +121,6 @@ export default async function getInitializedPlayer(client: Client<boolean>) {
 						return null;
 					}
 				}
-				/* v8 ignore stop */
 
 				track.setMetadata({
 					...(track.metadata ?? {}),
@@ -196,6 +199,10 @@ export default async function getInitializedPlayer(client: Client<boolean>) {
 				const commit = async () => {
 					try {
 						await rename(partialFilePath, filePath);
+						await opusCacheManager.setAudioDurationMS(
+							filename,
+							track.bridgedTrack?.durationMS || trackMetadata.durationMS,
+						);
 
 						opusCacheManager.addEntry({
 							filename,
