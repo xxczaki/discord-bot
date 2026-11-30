@@ -188,7 +188,7 @@ catalogs:
       specifier: 2.6.9
       version: 2.6.9
     '@types/node':
-      specifier: ^26.6.10
+      specifier: ^26.6.11
       version: 26.6.11
     '@vitest/coverage-v8':
       specifier: ^5.1.2
