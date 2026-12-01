@@ -7,6 +7,7 @@ import isObject from '../utils/isObject.ts';
 import logger from '../utils/logger.ts';
 import { OpusCacheManager } from '../utils/OpusCacheManager.ts';
 import reportError from '../utils/reportError.ts';
+import skipTrack from '../utils/skipTrack.ts';
 
 const FATAL_ERROR_MESSAGE_DEBOUNCE = 1000 * 30; // 30 seconds
 
@@ -34,6 +35,31 @@ export default function useDebugListeners(
 	player.on('error', async (error) => reportPlayerError(undefined, error));
 	player.events.on('error', reportPlayerError);
 	player.events.on('playerError', reportPlayerError);
+
+	player.events.on('playerStart', (queue, track) => {
+		logger.info(
+			{ guildId: queue.guild.id, trackId: track.id, title: track.title },
+			'Track started',
+		);
+	});
+	player.events.on('playerFinish', (queue, track) => {
+		logger.info(
+			{ guildId: queue.guild.id, trackId: track.id, title: track.title },
+			'Track finished',
+		);
+	});
+	player.events.on('playerSkip', (queue, track, reason) => {
+		logger.info(
+			{
+				guildId: queue.guild.id,
+				trackId: track.id,
+				title: track.title,
+				reason,
+				playerStatus: queue.dispatcher?.audioPlayer.state.status,
+			},
+			'Track skipped',
+		);
+	});
 
 	player.on('debug', (message) => logger.debug({}, message));
 	player.events.on('debug', (_, message) => logger.debug({}, message));
@@ -133,7 +159,9 @@ function initializePlayerErrorReporter(
 
 		/* v8 ignore start */
 		try {
-			queue?.node.skip();
+			if (queue) {
+				skipTrack(queue);
+			}
 		} catch (skipError) {
 			logger.error(skipError, 'Failed to skip errored track');
 		}

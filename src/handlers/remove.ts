@@ -1,4 +1,5 @@
 import type { ChatInputCommandInteraction } from 'discord.js';
+import skipTrack from '../utils/skipTrack.ts';
 import useQueueWithValidation from '../utils/useQueueWithValidation.ts';
 
 export default async function removeCommandHandler(
@@ -23,7 +24,7 @@ export default async function removeCommandHandler(
 		}
 
 		if (trackNumber < 0) {
-			queue.node.skip();
+			skipTrack(queue);
 
 			await interaction.editReply('Skipping the current track.');
 		} else {

@@ -35,7 +35,7 @@ function createMockQueue(
 		removeTrack: vi.fn(),
 		moveTrack: vi.fn(),
 		node: {
-			skip: vi.fn(),
+			skip: vi.fn().mockReturnValue(true),
 			isPaused: vi.fn().mockReturnValue(false),
 			setPaused: vi.fn(),
 			setVolume: vi.fn(),

@@ -13,6 +13,7 @@ import getInitializedPlayer from '../initializePlayer.ts';
 import { RedisQueryCache } from '../RedisQueryCache.ts';
 
 interface MockTrack {
+	id?: string;
 	url: string;
 	title: string;
 	cleanTitle: string;
@@ -45,6 +46,10 @@ type StreamCallback = (
 	track: MockTrack,
 ) => Promise<string | Readable | { stream: string; $fmt: string }>;
 
+type PlayerEventHandler = (...args: unknown[]) => void;
+
+const playerEventHandlers = new Map<string, PlayerEventHandler>();
+
 let onBeforeCreateStreamCallback: TrackCallback | null;
 let onStreamExtractedCallback: StreamCallback | null;
 
@@ -57,6 +62,11 @@ vi.mock('discord.js', () => ({
 vi.mock('discord-player', () => ({
 	Player: vi.fn(function () {
 		return {
+			events: {
+				on: vi.fn((name: string, handler: PlayerEventHandler) => {
+					playerEventHandlers.set(name, handler);
+				}),
+			},
 			extractors: {
 				register: vi.fn().mockResolvedValue(undefined),
 				loadMulti: vi.fn().mockResolvedValue(undefined),
@@ -1311,5 +1321,76 @@ describe('onStreamExtracted callback', () => {
 			);
 		});
 		expect(mockOpusCacheManagerInstance.addEntry).not.toHaveBeenCalled();
+	});
+});
+
+describe('source stream cleanup', () => {
+	it('should destroy the source stream when its track finishes', async () => {
+		await getInitializedPlayer(mockClient);
+
+		const mockReadable = new Readable({ read() {} });
+		const mockTrack: MockTrack = {
+			id: 'finished-track',
+			url: 'https://example.com/track',
+			title: 'Test Track',
+			cleanTitle: 'Test Track',
+			author: 'Test Artist',
+			durationMS: 180000,
+			metadata: { isFromCache: true },
+			setMetadata: vi.fn(),
+		};
+
+		await onStreamExtractedCallback?.(mockReadable, mockTrack);
+
+		playerEventHandlers.get('playerFinish')?.({}, mockTrack);
+
+		expect(mockReadable.destroyed).toBe(true);
+	});
+
+	it('should destroy the cached read stream of the current track when the queue is deleted', async () => {
+		await getInitializedPlayer(mockClient);
+
+		const mockReadStream = { destroyed: false, destroy: vi.fn() };
+		vi.mocked(stat).mockResolvedValue({ size: 5_000_000 } as Awaited<
+			ReturnType<typeof stat>
+		>);
+		vi.mocked(createReadStream).mockReturnValue(
+			mockReadStream as unknown as ReturnType<typeof createReadStream>,
+		);
+		mockOpusCacheManagerInstance.findMatch.mockReturnValue({
+			filename: 'test_track_artist_180.opus',
+			title: 'test track artist',
+			author: '',
+			durationSeconds: 180,
+		});
+
+		const mockTrack: MockTrack = {
+			id: 'deleted-queue-track',
+			url: 'https://example.com/track',
+			title: 'Test Track',
+			cleanTitle: 'Test Track',
+			author: 'Test Artist',
+			durationMS: 180000,
+			setMetadata: vi.fn(),
+		};
+
+		await onBeforeCreateStreamCallback?.(mockTrack);
+
+		playerEventHandlers.get('queueDelete')?.({ currentTrack: mockTrack });
+
+		expect(mockReadStream.destroy).toHaveBeenCalledTimes(1);
+	});
+
+	it('should ignore a finished track without registered streams', async () => {
+		await getInitializedPlayer(mockClient);
+
+		expect(() =>
+			playerEventHandlers.get('playerError')?.({}, new Error('test'), {
+				id: 'unknown-track',
+			}),
+		).not.toThrow();
+		expect(() =>
+			playerEventHandlers.get('queueDelete')?.({ currentTrack: null }),
+		).not.toThrow();
 	});
 });

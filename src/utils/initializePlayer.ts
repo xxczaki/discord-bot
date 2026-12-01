@@ -9,6 +9,7 @@ import {
 	onBeforeCreateStream,
 	onStreamExtracted,
 	Player,
+	type Track,
 } from 'discord-player';
 import { YoutubeSabrExtractor } from 'discord-player-googlevideo';
 import { SpotifyExtractor } from 'discord-player-spotify';
@@ -36,9 +37,37 @@ const MIN_CACHE_SIZE_RATIO = 0.85;
 let initializedPlayer: Player;
 
 const activeWrites = new Set<string>();
+const sourceStreamsByTrackId = new Map<string, Set<Readable>>();
 const opusCacheManager = OpusCacheManager.initialize();
 
 defineCustomFilters();
+
+function registerSourceStream(track: Track, stream: Readable) {
+	const streams = sourceStreamsByTrackId.get(track.id) ?? new Set<Readable>();
+
+	streams.add(stream);
+	sourceStreamsByTrackId.set(track.id, streams);
+}
+
+function destroySourceStreams(track: Track | null | undefined) {
+	if (!track) {
+		return;
+	}
+
+	const streams = sourceStreamsByTrackId.get(track.id);
+
+	if (!streams) {
+		return;
+	}
+
+	sourceStreamsByTrackId.delete(track.id);
+
+	for (const stream of streams) {
+		if (!stream.destroyed) {
+			stream.destroy();
+		}
+	}
+}
 
 export default async function getInitializedPlayer(client: Client<boolean>) {
 	if (!initializedPlayer) {
@@ -47,6 +76,20 @@ export default async function getInitializedPlayer(client: Client<boolean>) {
 		});
 
 		await opusCacheManager.scan();
+
+		/*
+			A skipped track's source stream is never destroyed by discord-player,
+			which leaks file descriptors, extractor connections and `.part` cache writes.
+		*/
+		initializedPlayer.events.on('playerFinish', (_queue, track) => {
+			destroySourceStreams(track);
+		});
+		initializedPlayer.events.on('playerError', (_queue, _error, track) => {
+			destroySourceStreams(track);
+		});
+		initializedPlayer.events.on('queueDelete', (queue) => {
+			destroySourceStreams(queue.currentTrack);
+		});
 
 		/*
 			See:
@@ -128,7 +171,11 @@ export default async function getInitializedPlayer(client: Client<boolean>) {
 					cacheFilename: matchedEntry.filename,
 				});
 
-				return createReadStream(filePath);
+				const cacheStream = createReadStream(filePath);
+
+				registerSourceStream(track, cacheStream);
+
+				return cacheStream;
 			} catch {
 				return null;
 			}
@@ -141,6 +188,8 @@ export default async function getInitializedPlayer(client: Client<boolean>) {
 
 			const isReadable = stream instanceof Readable;
 			const readable = isReadable ? stream : stream.stream;
+
+			registerSourceStream(track, readable);
 
 			if (
 				track.metadata &&

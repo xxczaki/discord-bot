@@ -13,6 +13,7 @@ import determineSearchEngine from '../utils/determineSearchEngine.ts';
 import getTrackPosition from '../utils/getTrackPosition.ts';
 import isObject from '../utils/isObject.ts';
 import reportError from '../utils/reportError.ts';
+import skipTrack from '../utils/skipTrack.ts';
 
 export default async function playCommandHandler(
 	interaction: ChatInputCommandInteraction,
@@ -105,7 +106,7 @@ export default async function playCommandHandler(
 			switch (answer.customId) {
 				case 'play-now':
 					queue.moveTrack(track, 0);
-					queue.node.skip();
+					skipTrack(queue);
 
 					await answer.update({
 						content: 'Playing this track now.',

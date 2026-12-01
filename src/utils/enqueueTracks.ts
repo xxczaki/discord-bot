@@ -78,7 +78,7 @@ export default async function enqueueTracks({
 	}
 
 	if (toQueue.length === 0) {
-		const queue = useQueue();
+		const queue = useQueue(voiceChannel.guild);
 
 		if (!queue) {
 			/* v8 ignore start */
@@ -130,7 +130,7 @@ export default async function enqueueTracks({
 		},
 	});
 
-	const queue = useQueue();
+	const queue = useQueue(voiceChannel.guild);
 
 	if (!queue) {
 		return interaction.editReply({
