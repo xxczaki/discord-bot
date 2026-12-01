@@ -32,6 +32,7 @@ import { QueueRecoveryService } from '../utils/QueueRecoveryService.ts';
 import { RedisQueryCache } from '../utils/RedisQueryCache.ts';
 import redis from '../utils/redis.ts';
 import { StatsHandler } from '../utils/StatsHandler.ts';
+import skipTrack from '../utils/skipTrack.ts';
 
 const statsHandler = StatsHandler.getInstance();
 const queueRecoveryService = QueueRecoveryService.getInstance();
@@ -139,7 +140,7 @@ export default function usePlayerEventHandlers(
 					nowPlayingMessages.delete(guildId);
 				}
 
-				queue?.node.skip();
+				skipTrack(queue);
 
 				const skippedEmbed = await createTrackEmbed(
 					track,
@@ -270,7 +271,7 @@ export default function usePlayerEventHandlers(
 								requestedBy: track.requestedBy ?? undefined,
 							});
 							queue.moveTrack(result.track, 0);
-							queue.node.skip();
+							skipTrack(queue);
 						}
 
 						const trackTitle = selectedTrack?.title ?? 'this track';

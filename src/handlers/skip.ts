@@ -5,6 +5,7 @@ import {
 	type ChatInputCommandInteraction,
 } from 'discord.js';
 import { DEFAULT_MESSAGE_COMPONENT_AWAIT_TIME_MS } from '../constants/miscellaneous.ts';
+import skipTrack from '../utils/skipTrack.ts';
 import useQueueWithValidation from '../utils/useQueueWithValidation.ts';
 
 export default async function skipCommandHandler(
@@ -14,7 +15,7 @@ export default async function skipCommandHandler(
 
 	if (!queue) return;
 
-	queue.node.skip();
+	skipTrack(queue);
 
 	const undoSkip = new ButtonBuilder()
 		.setCustomId('undo-skip')

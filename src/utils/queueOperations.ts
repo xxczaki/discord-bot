@@ -1,4 +1,5 @@
 import type { GuildQueue, Track } from 'discord-player';
+import skipTrack from './skipTrack.ts';
 
 /**
  * Optimized pattern matcher for track filtering
@@ -60,7 +61,7 @@ export function removeTracksByPattern(
 
 	// Skip current track if it matches
 	if (shouldSkipCurrent) {
-		queue.node.skip();
+		skipTrack(queue);
 	}
 
 	return {
@@ -132,8 +133,7 @@ export interface SkipTrackResult {
  * Skip the currently playing track
  */
 export function skipCurrentTrack(queue: GuildQueue): SkipTrackResult {
-	queue.node.skip();
-	return { success: true };
+	return { success: skipTrack(queue) };
 }
 
 export interface PausePlaybackResult {

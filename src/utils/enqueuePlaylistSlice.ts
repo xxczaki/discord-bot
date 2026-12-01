@@ -13,6 +13,7 @@ import { getPlaylistsChannel } from './getGuildConfig.ts';
 import pluralize from './pluralize.ts';
 import processTracksWithQueue from './processTracksWithQueue.ts';
 import { StatsHandler } from './StatsHandler.ts';
+import skipTrack from './skipTrack.ts';
 
 const pluralizeSongs = pluralize('song', 'songs');
 const statsHandler = StatsHandler.getInstance();
@@ -88,8 +89,9 @@ export default async function enqueuePlaylistSlice(
 		allSongs.map((song, index) => [index.toString(), song]),
 	);
 
-	const queue = useQueue();
+	const queue = useQueue(voiceChannel.guild);
 	const initialQueueSize = queue?.tracks.size ?? 0;
+	const hadCurrentTrack = Boolean(queue?.currentTrack);
 
 	const { enqueued } = await processTracksWithQueue({
 		items: allSongs,
@@ -108,7 +110,7 @@ export default async function enqueuePlaylistSlice(
 		return;
 	}
 
-	const updatedQueue = useQueue();
+	const updatedQueue = useQueue(voiceChannel.guild);
 
 	/* v8 ignore start */
 	if (!updatedQueue) {
@@ -122,7 +124,7 @@ export default async function enqueuePlaylistSlice(
 	/* v8 ignore stop */
 
 	const finalQueueSize = updatedQueue.tracks.size;
-	const isCurrentTrackNew = initialQueueSize === 0 && updatedQueue.currentTrack;
+	const isCurrentTrackNew = !hadCurrentTrack && updatedQueue.currentTrack;
 	const addedTracksCount =
 		finalQueueSize - initialQueueSize + (isCurrentTrackNew ? 1 : 0);
 
@@ -147,7 +149,7 @@ export default async function enqueuePlaylistSlice(
 			isCurrentTrackNew &&
 			!tracksToKeep.includes(updatedQueue.currentTrack)
 		) {
-			updatedQueue.node.skip();
+			skipTrack(updatedQueue);
 		}
 
 		const remainingTracksToQueue = tracksToKeep.filter(
