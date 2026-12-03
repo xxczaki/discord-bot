@@ -34,7 +34,7 @@
 	"devDependencies": {
 		"@ai-sdk/openai": "^4.0.125",
 		"@biomejs/biome": "catalog:",
-		"@changesets/cli": "^3.0.3",
+		"@changesets/cli": "^3.1.0",
 		"@discordjs/rest": "^2.6.3",
 		"@sentry/esbuild-plugin": "^11.20.0",
 		"@snazzah/davey": "^0.1.12",
