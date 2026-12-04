@@ -52,7 +52,7 @@
 	},
 	"dependencies": {
 		"bgutils-js": "^4.0.3",
-		"googlevideo": "^5.0.1",
+		"googlevideo": "^5.1.0",
 		"jsdom": "^31.0.1",
 		"youtubei.js": "^18.3.0"
 	},
