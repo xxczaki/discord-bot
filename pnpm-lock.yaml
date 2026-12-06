@@ -237,8 +237,8 @@ importers:
         specifier: ^14.28.0
         version: 14.28.0(bufferutil@4.2.0)
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.1.1
+        version: 6.1.1
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -2081,8 +2081,8 @@ packages:
   import-meta-resolve@4.2.0:
     resolution: {integrity: sha512-Iqv2fzaTQN28s/FwZAoFq0ZSs/7hMAHJVX+w8PZl3cY19Pxk6jFFalxQoIfW2826i/fDLXv8IiEZRIT0lDuWcg==}
 
-  ioredis@6.1.0:
-    resolution: {integrity: sha512-0ooWUoxEiWEcCA0FFBsmCnYHnjiFgWPQwA144NxpQzLIVkW20JUjAoKtMg+7spFn+6OAI68XwpcLcGKW5xe4UA==}
+  ioredis@6.1.1:
+    resolution: {integrity: sha512-aLLXoW/hhTysX3B2DFhVRZSaJ2J58xWDh7Z96Eyvph8sYQI7TBTzQ2emR7dqdHO+2+JpfVJut5zaXHYFJQRhVQ==}
     engines: {node: '>=20.0.0'}
 
   is-alphabetical@2.0.1:
@@ -4352,7 +4352,7 @@ snapshots:
 
   import-meta-resolve@4.2.0: {}
 
-  ioredis@6.1.0:
+  ioredis@6.1.1:
     dependencies:
       '@ioredis/commands': 2.4.0
       debug: 4.4.3
