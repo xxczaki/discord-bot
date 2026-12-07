@@ -2,5 +2,5 @@ dependencies:
 - name: redis
   repository: https://charts.bitnami.com/bitnami
   version: 28.3.19
-digest: sha256:cdd44bed6d86d3f75d0d3864c530ba609f67a316d94b57ce1f081923885f6c49
-generated: "2026-12-06T09:45:59.229214778Z"
+digest: sha256:a3518ef7252173dbcbde67a756c8100ed526ddb8b7f15e4a693e36fc2d291a9e
+generated: "2026-12-07T03:04:01.161222126Z"
