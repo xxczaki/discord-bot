@@ -28,7 +28,7 @@ RUN pnpm --filter discord-player-googlevideo run build
 RUN CI=true pnpm install --offline --frozen-lockfile --prod --config.enableGlobalVirtualStore=false
 
 
-FROM node:26.14.0-alpine
+FROM node:26.15.0-alpine
 
 ENV TZ="Europe/Berlin"
 
