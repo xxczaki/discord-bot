@@ -5,7 +5,7 @@ experimental = true
 idiomatic_version_file_enable_tools = ["node"]
 
 [tools]
-pnpm = "12.27.0"
+pnpm = "12.28.0"
 
 [env]
 _.path = ["{{config_root}}/node_modules/.bin"]
