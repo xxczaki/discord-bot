@@ -239,7 +239,7 @@ jobs:
           permission-contents: write
       - name: Pin commit in Argo CD Application
         if: steps.source.outputs.enabled == 'true'
-        uses: xxczaki/actions/commit-via-api@2055f70b487aac8d86315ce4eb26028931f60cd6 # v1.0.0
+        uses: xxczaki/actions/commit-via-api@1e384f1ffb77284a4bc09e56dfb3d511ce9a52e1 # v1.1.0
         env:
           APPLICATION_FILE: apps/discord-bot/application.yaml
           COMMIT_SHA: ${{ github.sha }}
@@ -249,6 +249,7 @@ jobs:
           branch: main
           working-directory: homelab
           message: "chore(discord-bot): deploy ${{ github.sha }}"
+          body: "Co-authored-by: Antoni Kępiński <22645979+xxczaki@users.noreply.github.com>"
           apply: |
             yq -i '
               (select(.kind == "Application") | .spec.source.targetRevision) = strenv(COMMIT_SHA) |
@@ -284,7 +285,7 @@ jobs:
           repositories: charts
           permission-contents: write
       - name: Update and push chart
-        uses: xxczaki/actions/commit-via-api@2055f70b487aac8d86315ce4eb26028931f60cd6 # v1.0.0
+        uses: xxczaki/actions/commit-via-api@1e384f1ffb77284a4bc09e56dfb3d511ce9a52e1 # v1.1.0
         env:
           SOURCE_CHART: ${{ github.workspace }}/discord-bot/deploy/chart/
           TARGET_CHART: charts/discord-bot
@@ -295,6 +296,7 @@ jobs:
           branch: main
           working-directory: charts-repo
           message: "chore: update discord-bot chart"
+          body: "Co-authored-by: Antoni Kępiński <22645979+xxczaki@users.noreply.github.com>"
           apply: |
             git fetch --quiet --tags origin
             published_version=$(yq '.version' "$TARGET_CHART/Chart.yaml")
