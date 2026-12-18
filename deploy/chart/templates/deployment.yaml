@@ -72,7 +72,10 @@ spec:
           - name: DISABLED_COMMANDS
             value: "{{ .Values.env.disabledCommands }}"
           {{- end }}
-          {{- if and .Values.secrets.mistralApiKey.name .Values.secrets.mistralApiKey.key }}
+          {{- if .Values.serviceAccount.mistralWorkloadIdentity }}
+          - name: MISTRAL_SA_TOKEN_PATH
+            value: /var/run/secrets/mistral-sa/token
+          {{- else if and .Values.secrets.mistralApiKey.name .Values.secrets.mistralApiKey.key }}
           - name: MISTRAL_API_KEY
             valueFrom:
               secretKeyRef:
@@ -80,6 +83,11 @@ spec:
                 key: {{ .Values.secrets.mistralApiKey.key }}
           {{- end }}
           volumeMounts:
+          {{- if .Values.serviceAccount.mistralWorkloadIdentity }}
+          - name: mistral-sa-token
+            mountPath: /var/run/secrets/mistral-sa
+            readOnly: true
+          {{- end }}
           - mountPath: /opus-cache
             name: opus-cache
           {{- with .Values.livenessProbe }}
@@ -95,6 +103,15 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:
+      {{- if .Values.serviceAccount.mistralWorkloadIdentity }}
+      - name: mistral-sa-token
+        projected:
+          sources:
+            - serviceAccountToken:
+                path: token
+                audience: api-gateway
+                expirationSeconds: 600
+      {{- end }}
       - name: opus-cache
         persistentVolumeClaim:
           claimName: {{ template "discord-bot.fullname" . }}

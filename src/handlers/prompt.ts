@@ -1,4 +1,9 @@
-import { type MistralLanguageModelOptions, mistral } from '@ai-sdk/mistral';
+import { readFile } from 'node:fs/promises';
+import {
+	createMistral,
+	type MistralLanguageModelOptions,
+	mistral,
+} from '@ai-sdk/mistral';
 import { isStepCount, streamText } from 'ai';
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { EmbedBuilder, type GuildMember } from 'discord.js';
@@ -25,9 +30,10 @@ const MAX_TEXT_REPLY_CHARS = 400;
 export default async function promptCommandHandler(
 	interaction: ChatInputCommandInteraction,
 ) {
-	const apiKey = process.env.MISTRAL_API_KEY;
+	const { MISTRAL_API_KEY: apiKey, MISTRAL_SA_TOKEN_PATH: tokenPath } =
+		process.env;
 
-	if (!apiKey) {
+	if (!apiKey && !tokenPath) {
 		return interaction.editReply('The `/prompt` command is not available.');
 	}
 
@@ -64,8 +70,21 @@ export default async function promptCommandHandler(
 			voiceChannel,
 		};
 
+		// Resolve on each request so kubelet can rotate the token between tool calls.
+		const provider =
+			!apiKey && tokenPath
+				? createMistral({
+						apiKey: async () => {
+							const token = (await readFile(tokenPath, 'utf8')).trim();
+							if (!token)
+								throw new Error('Empty Mistral service account token');
+							return token;
+						},
+					})
+				: mistral;
+
 		const result = streamText({
-			model: mistral(PROMPT_MODEL_ID),
+			model: provider(PROMPT_MODEL_ID),
 			instructions: generateSystemPrompt(toolContext),
 			prompt: `User request: "${prompt}"`,
 			tools: getAvailableTools(toolContext),

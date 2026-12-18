@@ -59,6 +59,8 @@ persistentVolumeClaim:
 # -- Service account used by the bot Pod
 # @section -- Service Account
 serviceAccount:
+  # -- Project a short-lived token for Mistral instead of injecting an API key
+  mistralWorkloadIdentity: false
   create: true
   annotations: {}
   name: ""

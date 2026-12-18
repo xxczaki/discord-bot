@@ -1,4 +1,5 @@
-import { mistral } from '@ai-sdk/mistral';
+import { readFile } from 'node:fs/promises';
+import { createMistral, mistral } from '@ai-sdk/mistral';
 import { streamText } from 'ai';
 import type {
 	ChatInputCommandInteraction,
@@ -24,7 +25,10 @@ vi.mock('ai', () => ({
 	isStepCount: vi.fn((n) => ({ type: 'step-count', count: n })),
 }));
 
+vi.mock('node:fs/promises', () => ({ readFile: vi.fn() }));
+
 vi.mock('@ai-sdk/mistral', () => ({
+	createMistral: vi.fn(() => mistral),
 	mistral: vi.fn(() => 'mock-model'),
 }));
 
@@ -103,6 +107,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.unstubAllEnvs();
 	vi.clearAllMocks();
 });
 
@@ -181,6 +186,37 @@ function getEmbedFromCall(
 
 describe('/prompt command', () => {
 	describe('validation and error handling', () => {
+		it('reads the rotated token for each request', async () => {
+			vi.stubEnv('MISTRAL_API_KEY', undefined);
+			vi.stubEnv('MISTRAL_SA_TOKEN_PATH', '/tokens/mistral');
+			mockedUseQueue.mockReturnValue(null);
+			mockedStreamText.mockReturnValue(createMockStream() as never);
+			await promptCommandHandler(createMockInteraction('skip'));
+
+			const resolve = vi.mocked(createMistral).mock.calls[0][0]?.apiKey;
+			if (typeof resolve !== 'function')
+				throw new Error('Expected token resolver');
+			vi.mocked(readFile)
+				.mockResolvedValueOnce('first\n')
+				.mockResolvedValueOnce('second')
+				.mockResolvedValueOnce(' ');
+			await expect(resolve()).resolves.toBe('first');
+			await expect(resolve()).resolves.toBe('second');
+			await expect(resolve()).rejects.toThrow(
+				'Empty Mistral service account token',
+			);
+			expect(readFile).toHaveBeenCalledWith('/tokens/mistral', 'utf8');
+		});
+
+		it('prefers an explicit API key over a token file', async () => {
+			vi.stubEnv('MISTRAL_SA_TOKEN_PATH', '/tokens/mistral');
+			mockedUseQueue.mockReturnValue(null);
+			mockedStreamText.mockReturnValue(createMockStream() as never);
+			await promptCommandHandler(createMockInteraction('skip'));
+			expect(createMistral).not.toHaveBeenCalled();
+			expect(mockedMistral).toHaveBeenCalledWith(PROMPT_MODEL_ID);
+		});
+
 		it('should handle missing API key', async () => {
 			delete process.env.MISTRAL_API_KEY;
 			const interaction = createMockInteraction('test');

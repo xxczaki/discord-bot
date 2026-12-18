@@ -90,6 +90,7 @@
 		"serviceAccount": {
 			"type": "object",
 			"properties": {
+				"mistralWorkloadIdentity": { "type": "boolean" },
 				"create": {
 					"type": "boolean"
 				},
