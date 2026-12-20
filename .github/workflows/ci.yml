@@ -204,6 +204,9 @@ jobs:
 
   promote:
     needs: [merge]
+    environment:
+      name: gitops
+      deployment: false
     name: Deploy to homelab
     runs-on: ubuntu-latest
     permissions:
@@ -259,6 +262,9 @@ jobs:
 
   publish-chart:
     needs: [merge]
+    environment:
+      name: gitops
+      deployment: false
     name: Publish Helm chart
     runs-on: ubuntu-latest
     permissions:
