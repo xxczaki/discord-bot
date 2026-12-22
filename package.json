@@ -18,7 +18,7 @@
 	},
 	"packageManager": "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9",
 	"dependencies": {
-		"@ai-sdk/mistral": "^4.0.101",
+		"@ai-sdk/mistral": "^4.0.104",
 		"@discord-player/extractor": "^7.2.0",
 		"@sentry/node": "^11.27.0",
 		"bufferutil": "^4.2.0",
@@ -32,7 +32,7 @@
 		"zlib-sync": "^0.1.10"
 	},
 	"devDependencies": {
-		"@ai-sdk/openai": "^4.0.137",
+		"@ai-sdk/openai": "^4.0.140",
 		"@biomejs/biome": "catalog:",
 		"@changesets/cli": "^3.2.0",
 		"@discordjs/rest": "^2.6.3",
@@ -40,7 +40,7 @@
 		"@snazzah/davey": "^0.1.12",
 		"@types/node": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
-		"ai": "^7.1.9",
+		"ai": "^7.1.14",
 		"esbuild": "^0.28.2",
 		"esbuild-plugin-pino": "2.3.3",
 		"fuse.js": "^7.5.0",
