@@ -2,8 +2,5 @@
   "worktree": {
     "symlinkDirectories": ["node_modules"]
   },
-  "enableAllProjectMcpServers": true,
-  "enabledPlugins": {
-    "sentry@claude-plugins-official": true
-  }
+  "enableAllProjectMcpServers": true
 }
