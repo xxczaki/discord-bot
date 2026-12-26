@@ -279,6 +279,42 @@ it('should save queue to recovery service when track starts', async () => {
 	expect(mockedQueueRecoveryService.saveQueue).toHaveBeenCalledWith(mockQueue);
 });
 
+it('should keep playing when the now playing message cannot be sent', async () => {
+	const mockClient = createMockClient();
+	const mockPlayer = createMockPlayer();
+	const mockQueue = createMockQueue();
+	const mockTrack = createMockTrack();
+	const mockChannel = createMockChannel();
+
+	vi.mocked(mockChannel.send).mockRejectedValue(
+		new Error('Missing Permissions'),
+	);
+	(mockQueue.metadata.interaction.channel as TextChannel) = mockChannel;
+
+	usePlayerEventHandlers(mockClient, mockPlayer);
+
+	const playerStartHandler = (
+		mockPlayer.events.on as ReturnType<typeof vi.fn>
+	).mock.calls.find((call) => call[0] === 'playerStart')?.[1];
+
+	await expect(
+		playerStartHandler(mockQueue, mockTrack),
+	).resolves.toBeUndefined();
+
+	expect(mockedSetPresence).toHaveBeenCalled();
+	expect(mockedQueueRecoveryService.saveQueue).toHaveBeenCalledWith(mockQueue);
+	expect(mockedCreateSmartInteractionHandler).not.toHaveBeenCalled();
+	expect(mockedStatsHandler.saveStat).toHaveBeenCalledWith(
+		'mock-guild-id',
+		'play',
+		{
+			title: MOCK_TRACK_TITLE,
+			author: MOCK_TRACK_AUTHOR,
+			requestedById: MOCK_USER_ID,
+		},
+	);
+});
+
 it('should handle skip button interaction and show undo button', async () => {
 	const mockClient = createMockClient();
 	const mockPlayer = createMockPlayer();
@@ -513,6 +549,31 @@ it('should handle `emptyQueue` event by sending message and resetting presence',
 	await emptyQueueHandler(mockQueue);
 
 	expect(mockChannel.send).toHaveBeenCalledWith('Queue finished, leaving…');
+	expect(mockedQueueRecoveryService.deleteQueue).toHaveBeenCalledWith(
+		'mock-guild-id',
+	);
+	expect(mockedResetPresence).toHaveBeenCalledWith(mockClient);
+});
+
+it('should clean up on `emptyQueue` when the message cannot be sent', async () => {
+	const mockClient = createMockClient();
+	const mockPlayer = createMockPlayer();
+	const mockQueue = createMockQueue();
+	const mockChannel = createMockChannel();
+
+	vi.mocked(mockChannel.send).mockRejectedValue(
+		new Error('Missing Permissions'),
+	);
+	(mockQueue.metadata.interaction.channel as TextChannel) = mockChannel;
+
+	usePlayerEventHandlers(mockClient, mockPlayer);
+
+	const emptyQueueHandler = (
+		mockPlayer.events.on as ReturnType<typeof vi.fn>
+	).mock.calls.find((call) => call[0] === 'emptyQueue')?.[1];
+
+	await expect(emptyQueueHandler(mockQueue)).resolves.toBeUndefined();
+
 	expect(mockedQueueRecoveryService.deleteQueue).toHaveBeenCalledWith(
 		'mock-guild-id',
 	);

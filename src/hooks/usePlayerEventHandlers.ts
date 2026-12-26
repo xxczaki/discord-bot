@@ -26,6 +26,7 @@ import createTrackEmbed from '../utils/createTrackEmbed.ts';
 import determineSearchEngine from '../utils/determineSearchEngine.ts';
 import hasStreamError from '../utils/hasStreamError.ts';
 import isObject from '../utils/isObject.ts';
+import logger from '../utils/logger.ts';
 import { OpusCacheManager } from '../utils/OpusCacheManager.ts';
 import { resetPresence, setPresence } from '../utils/presenceManager.ts';
 import { QueueRecoveryService } from '../utils/QueueRecoveryService.ts';
@@ -104,12 +105,18 @@ export default function usePlayerEventHandlers(
 		const row = new ActionRowBuilder<ButtonBuilder>().addComponents(...buttons);
 
 		const guildId = queue.guild?.id;
-		const response = await channel.send({
-			embeds: [embed],
-			components: [row],
-		});
+		let response: Message<boolean> | null = null;
 
-		if (guildId) {
+		try {
+			response = await channel.send({
+				embeds: [embed],
+				components: [row],
+			});
+		} catch (error) {
+			logger.warn(error, 'Failed to send the now playing message');
+		}
+
+		if (guildId && response) {
 			nowPlayingMessages.set(guildId, { response, track });
 		}
 
@@ -121,6 +128,16 @@ export default function usePlayerEventHandlers(
 		});
 
 		void queueRecoveryService.saveQueue(queue);
+
+		if (!response) {
+			void statsHandler.saveStat(queue.guild.id, 'play', {
+				title: track.title,
+				author: track.author,
+				requestedById: track.requestedBy?.id,
+			});
+
+			return;
+		}
 
 		const smartHandler = createSmartInteractionHandler({
 			response,
@@ -387,7 +404,11 @@ export default function usePlayerEventHandlers(
 		const { interaction } = queue.metadata as QueueMetadata;
 
 		if (interaction.channel?.isSendable()) {
-			await interaction.channel.send('Queue finished, leaving…');
+			try {
+				await interaction.channel.send('Queue finished, leaving…');
+			} catch (error) {
+				logger.warn(error, 'Failed to send the queue finished message');
+			}
 		}
 
 		void queueRecoveryService.deleteQueue(queue.guild.id);
