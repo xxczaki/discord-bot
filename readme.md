@@ -50,6 +50,12 @@ $ pnpm test:coverage
 
 If you are using VS Code or a compatible editor, you can start the bot with a debugger attached using the `debug` task.
 
+### Environment variables
+
+Copy `.env.example` to `.env`. Use a separate Discord application for development, so a local run never signs in as the production bot. `TOKEN` and `CLIENT_ID` must come from the same application.
+
+`SENTRY_DSN` and the Spotify credentials can stay empty. Local errors are then not reported, and Spotify search uses anonymous access.
+
 ## Prompt Benchmark
 
 The `/prompt` command is powered by LLM tool calling. To find the best model for this use case, we run a benchmark suite of 19 real-world prompts against multiple models, measuring accuracy (correct tool calls) and latency (TTFT + total time).
