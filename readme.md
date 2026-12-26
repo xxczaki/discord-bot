@@ -50,6 +50,20 @@ $ pnpm test:coverage
 
 If you are using VS Code or a compatible editor, you can start the bot with a debugger attached using the `debug` task.
 
+### Local secrets
+
+Copy `.env.example` to `.env`. Use a separate Discord application for development, so a local run never signs in as the production bot. `TOKEN` and `CLIENT_ID` must come from the same application.
+
+`SENTRY_DSN` and the Spotify credentials can stay empty. Local errors are then not reported, and Spotify search uses anonymous access.
+
+Secrets can be [1Password references](https://developer.1password.com/docs/cli/secret-references) instead of plain values, e.g., `TOKEN="op://Private/discord-bot-dev/token"`. Node.js doesn't resolve them, so start the bot through the 1Password CLI:
+
+```sh
+$ op run --env-file=.env -- pnpm start
+```
+
+The `debug` task doesn't resolve them either. To debug, run the command above in a JavaScript Debug Terminal.
+
 ## Prompt Benchmark
 
 The `/prompt` command is powered by LLM tool calling. To find the best model for this use case, we run a benchmark suite of 19 real-world prompts against multiple models, measuring accuracy (correct tool calls) and latency (TTFT + total time).
@@ -57,6 +71,9 @@ The `/prompt` command is powered by LLM tool calling. To find the best model for
 ```sh
 # Requires OPENAI_API_KEY and MISTRAL_API_KEY in .env
 $ pnpm prompt-benchmark
+
+# With 1Password references in .env
+$ op run --env-file=.env -- pnpm prompt-benchmark
 ```
 
 <details>
