@@ -243,8 +243,8 @@ importers:
         specifier: ^10.4.0
         version: 10.4.0
       sodium-native:
-        specifier: ^5.2.2
-        version: 5.2.2(bare-events@2.8.3)
+        specifier: ^5.3.0
+        version: 5.3.0(bare-events@2.8.3)
       zlib-sync:
         specifier: ^0.1.10
         version: 0.1.10
@@ -2676,8 +2676,8 @@ packages:
     resolution: {integrity: sha512-Xeg0ma58PRiVJnAZKotI4Re8LKcjRIvle3ynYviPguyb7NVYgMqnhCf0zQxxkKj26vxL0ZPsC9cicDyRDeZbwA==}
     engines: {node: '>=20'}
 
-  sodium-native@5.2.2:
-    resolution: {integrity: sha512-SYlJY+iPXoVJKxYjiuQtItBDseqMmeVDWCnda18ogPfg4oOlDjKnwXtKJBYgF3l6xwX2rxT1GbgV0BdTadSjoA==}
+  sodium-native@5.3.0:
+    resolution: {integrity: sha512-wPrz4Y5IBiAAE2w6bfdpY+3sBxDGgSjFaJkbHPgPcmH3Kvcz1pYIL9z5I+lCHWDoRIQEPqyPhYoRis/H0V0Gwg==}
     engines: {bare: '>=1.16.0'}
 
   sonic-boom@4.2.1:
@@ -2980,9 +2980,6 @@ packages:
 
   whatwg-url@5.0.0:
     resolution: {integrity: sha512-saE57nupxk6v3HY35+jzBwYa0rKSy0XR8JSxZPwgLr7ys0IBzhGviA1/TUGJLmSVqs8pb9AnvICXEuOHLprYTw==}
-
-  which-runtime@1.4.0:
-    resolution: {integrity: sha512-0ugbP4CJW4e2D20jvEcC4973dCgIaHI4Rw1PT+26U9zEve7FyYdWAIwUnoeOYvoCfn+wXHoHTKb1KhkYlb60Pw==}
 
   which@2.0.2:
     resolution: {integrity: sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==}
@@ -5015,11 +5012,10 @@ snapshots:
 
   sisteransi@2.0.1: {}
 
-  sodium-native@5.2.2(bare-events@2.8.3):
+  sodium-native@5.3.0(bare-events@2.8.3):
     dependencies:
       bare-assert: 1.2.0(bare-events@2.8.3)
       require-addon: 1.2.0
-      which-runtime: 1.4.0
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -5291,8 +5287,6 @@ snapshots:
     dependencies:
       tr46: 0.0.3
       webidl-conversions: 3.0.1
-
-  which-runtime@1.4.0: {}
 
   which@2.0.2:
     dependencies:
