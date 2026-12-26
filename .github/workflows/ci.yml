@@ -61,6 +61,9 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     needs: [lint, test]
+    environment:
+      name: sentry
+      deployment: false
     permissions:
       contents: read
       packages: write
