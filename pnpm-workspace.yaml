@@ -25,6 +25,7 @@ enableGlobalVirtualStore: true
 
 overrides:
   libsodium-wrappers: '-'
+  'shell-quote@1.10.0': 'socket-5435d265:1.10.0'
 
 packageExtensions:
   discord-player:
@@ -44,3 +45,5 @@ packageExtensions:
       ws: '*'
 patchedDependencies:
   '@discord-player/ffmpeg@7.2.0': patches/@discord-player__ffmpeg@7.2.0.patch
+namedRegistries:
+  socket-5435d265: https://patch.socket.dev/patch/npm/shell-quote/1.10.0/fe0993ff-093b-4256-a6ed-6432efea1d35/5435d265-a4db-4af9-8e1f-95b2dfdfd475/
