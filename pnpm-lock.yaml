@@ -286,8 +286,8 @@ importers:
         specifier: ^7.5.0
         version: 7.5.0
       memoize:
-        specifier: ^11.0.0
-        version: 11.0.0
+        specifier: ^12.0.0
+        version: 12.0.0
       p-debounce:
         specifier: ^6.0.0
         version: 6.0.0
@@ -2376,8 +2376,8 @@ packages:
     resolution: {integrity: sha512-2vj7Px34rNUmHKilpAagU7jNhKIyoG8/wZ/cvJQzUdhvul8ef03NOK3No3LWVZEF1Pi27VSFOwBvawli/B86hA==}
     engines: {node: '>= 10'}
 
-  memoize@11.0.0:
-    resolution: {integrity: sha512-cjsfZaC9b1clqPeIVMbb5dLHSXgdgGWGxdAU3oTUUkHiwWTKTBNnSmcqWJncNjYtBi3S8Rp0c5GIiyGztR8TRA==}
+  memoize@12.0.0:
+    resolution: {integrity: sha512-B5iWIt75JeFuOzCJW/UTDRayahV5nfqS1ljcOpCwrs2TFdFQcUjr4qQZZ01Vv5T6YTCkSnZi6k0cI09FhdZDYg==}
     engines: {node: '>=22'}
 
   merge-stream@2.0.0:
@@ -4688,7 +4688,7 @@ snapshots:
       mediaplex-win32-ia32-msvc: 1.0.0
       mediaplex-win32-x64-msvc: 1.0.0
 
-  memoize@11.0.0:
+  memoize@12.0.0:
     dependencies:
       mimic-function: 5.0.1
 
